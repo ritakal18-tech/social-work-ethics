@@ -69,7 +69,9 @@ function home() {
     add(card, "p", lesson.summary);
     const action = add(card, "span", "ליחידה ←", { className: "card-link" });
     action.setAttribute("aria-hidden", "true");
-    const keywords = searchText([lesson.title, lesson.summary, ...lesson.sections.flat()].join(" "));
+    const guide = typeof readingGuides === "undefined" ? undefined : readingGuides[lesson.id];
+    const topics = [...lesson.sections, ...(lesson.depth || []), ...(guide?.sections || [])];
+    const keywords = searchText([lesson.title, lesson.summary, ...topics.flat()].join(" "));
     return { card, keywords };
   });
 
@@ -143,14 +145,48 @@ function readingPage(article, lesson) {
   const goals = region(reading, "goals");
   heading(goals, "h2", "מטרות הלמידה");
   list(goals, lesson.goals);
-  heading(reading, "h2", "הסבר מפורט");
-  for (const [title, paragraph] of lesson.sections) {
-    heading(reading, "h3", title);
-    add(reading, "p", paragraph);
+
+  const contents = add(reading, "details", null, { className: "reading-contents" });
+  add(contents, "summary", "תוכן היחידה");
+  const topics = add(contents, "ul", null);
+
+  function addTopic(target, title) {
+    target.tabIndex = -1;
+    const jump = add(add(topics, "li", null), "button", title, { type: "button" });
+    jump.addEventListener("click", () => {
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: "start" });
+    });
   }
+
+  function explain(sections) {
+    for (const [title, ...paragraphs] of sections) {
+      addTopic(heading(reading, "h3", title), title);
+      for (const paragraph of paragraphs) add(reading, "p", paragraph);
+    }
+  }
+
+  heading(reading, "h2", "הסבר מפורט");
+  explain(lesson.sections);
+  if (lesson.depth?.length) {
+    heading(reading, "h2", "העמקה ויישום");
+    explain(lesson.depth);
+  }
+
+  const guide = typeof readingGuides === "undefined" ? undefined : readingGuides[lesson.id];
+  if (guide) {
+    const guideTitle = "מדריך לקריאת החובה";
+    addTopic(heading(reading, "h2", guideTitle), guideTitle);
+    add(reading, "p", guide.assignment);
+    if (guide.coverage) add(reading, "p", guide.coverage, { className: "panel-intro" });
+    explain(guide.sections);
+    sourceList(reading, [...new Set([...guide.sources, ...lesson.sources])]);
+  } else {
+    sourceList(reading, lesson.sources);
+  }
+
   const insight = region(reading, "insight", "aside");
   add(insight, "p", lesson.insight);
-  sourceList(reading, lesson.sources);
 }
 
 function examplesPage(article, lesson) {
@@ -265,7 +301,8 @@ function aboutPage() {
     "שיעורים 6–9 מבוססים על המאמר של מיגר ופרטון, קוד האתיקה, מצגת אוניברסליזם ורלטיביזם ומסגרת הצפייה בתחקיר ׳המערכת׳.",
     "שיעורים 10–12 מבוססים על המצגות על חיסיון וסודיות, דילמות בין־תרבותיות והגדרה עצמית ופטרנליזם. בסילבוס נרשמו גם פרקי קריאה מספרו של פרדריק רימר.",
     "שיעור 13 מופיע בסילבוס. בעמוד הקורס שנבדק לא הופיע עבורו קובץ נפרד, ולכן היחידה מסתמכת על נושאי הסילבוס ומקורות מקצועיים ציבוריים.",
-    "ספרי הקריאה של רייצ׳לס ורימר לא נבדקו במלואם בהכנת המדריך. יחידת התחקיר כוללת שאלות לצפייה ולדיון ודוגמאות בדויות."
+    "מדריכי הקריאה מציינים את הפרקים והעמודים שנקבעו בסילבוס ומפנים למקורות זמינים. העמודים המלאים של רייצ׳לס ורימר טרם נבדקו מול מהדורות הקורס.",
+    "יחידת התחקיר כוללת שאלות לצפייה ולדיון ודוגמאות בדויות."
   ]);
   add(about, "p", "המדריך משמש ללימוד וניתוח דילמות. בהחלטה מקצועית בפועל יש לבדוק את הדין, נהלי השירות והנסיבות הרלוונטיים למקרה.");
   heading(about, "h2", "מקורות ציבוריים");
